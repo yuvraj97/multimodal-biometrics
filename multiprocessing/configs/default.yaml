@@ -1,0 +1,89 @@
+seed: 42
+
+paths:
+  data_dir: data
+  raw_dir: ${paths.data_dir}/raw
+  processed_dir: ${paths.data_dir}/processed
+  manifest_path: ${paths.data_dir}/manifest.parquet
+  checkpoint_dir: checkpoints
+
+data:
+  split:
+    train: 0.7
+    val: 0.15
+    test: 0.15
+
+  loader:
+    batch_size: 32
+    num_workers: 4
+    pin_memory: true
+    prefetch_factor: 2
+    persistent_workers: true
+    shard_cache_size: 8
+
+preprocessing:
+  backend: process   # process | thread | sequential
+  num_workers: 8
+  shard_size: 500    # tensors per shard file
+
+  transforms:
+    iris:
+      image_size: [224, 224]
+      mean: [0.6465, 0.6557, 0.6419]
+      std: [0.2130, 0.2134, 0.2127]
+    fingerprint:
+      image_size: [224, 224]
+      mean: [0.5544, 0.5544, 0.5544]
+      std: [0.4199, 0.4199, 0.4199]
+
+  augmentations:
+    enabled: true
+    random_horizontal_flip: 0.5
+    random_rotation: 10
+    color_jitter:
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.1
+      hue: 0.05
+
+model:
+  name: resnet18
+  fusion: concat         # concat | attention | average
+  freeze_until: layer2
+  hidden_dim: 256
+  dropout: 0.3
+  num_classes: ???       # set at runtime
+
+training:
+  epochs: 50
+  gradient_accumulation_steps: 1
+
+  optimizer:
+    name: adamw
+    lr: 0.001
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+    momentum: 0.9         # sgd only
+
+  scheduler:
+    name: cosine
+    warmup_epochs: 5
+    min_lr: 0.00001
+    step_size: 10          # step only
+    gamma: 0.1             # step only
+    patience: 5            # plateau only
+
+  loss:
+    label_smoothing: 0.1
+
+  checkpoint:
+    save_every: 5
+    metric: val_loss
+    mode: min
+
+  early_stopping:
+    patience: 10
+    min_delta: 0.001
+
+  amp:
+    enabled: true

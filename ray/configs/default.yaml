@@ -1,0 +1,81 @@
+seed: 42
+
+paths:
+  data_dir: /mnt/fsx/data
+  raw_dir: ${paths.data_dir}/raw
+  processed_dir: ${paths.data_dir}/processed
+  manifest_path: ${paths.data_dir}/manifest.parquet
+  checkpoint_dir: /mnt/fsx/checkpoints
+
+data:
+  batch_size: 128
+  prefetch_batches: 2
+  split:
+    train: 0.7
+    val: 0.15
+    test: 0.15
+
+preprocessing:
+  shard_size: 500
+  cluster_cpus: 0
+  scale_up_timeout: 600
+
+  transforms:
+    iris:
+      image_size: [224, 224]
+      mean: [0.6465, 0.6557, 0.6419]
+      std: [0.2130, 0.2134, 0.2127]
+    fingerprint:
+      image_size: [224, 224]
+      mean: [0.5544, 0.5544, 0.5544]
+      std: [0.4199, 0.4199, 0.4199]
+
+  augmentations:
+    enabled: true
+    random_horizontal_flip: 0.5
+    random_rotation: 10
+    color_jitter:
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.1
+      hue: 0.05
+
+model:
+  name: resnet18
+  freeze_until: layer2
+  hidden_dim: 256
+  dropout: 0.3
+  num_classes: ???
+
+training:
+  epochs: 50
+  gradient_accumulation_steps: 1
+  max_grad_norm: 1.0
+
+  scaling:
+    num_workers: 2
+    use_gpu: true
+    cpus_per_worker: 2
+
+  optimizer:
+    lr: 0.001
+    weight_decay: 0.01
+    betas: [0.9, 0.999]
+
+  scheduler:
+    warmup_epochs: 5
+    min_lr: 0.00001
+
+  loss:
+    label_smoothing: 0.1
+
+  checkpoint:
+    save_every: 10
+    metric: val_loss
+
+  early_stopping:
+    patience: 20
+    min_delta: 0.001
+
+  amp:
+    enabled: true

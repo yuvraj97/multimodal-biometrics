@@ -1,0 +1,98 @@
+cluster_name: biometric-ray
+
+provider:
+  type: aws
+  region: us-west-2
+  cache_stopped_nodes: false
+
+max_workers: 10
+upscaling_speed: 5.0
+idle_timeout_minutes: 20
+
+available_node_types:
+  head:
+    node_config:
+      InstanceType: m5.2xlarge
+      ImageId: ami-08d106bfe6dfd5522
+      IamInstanceProfile:
+        Name: ray-autoscaler-v1
+      SubnetIds:
+        - subnet-0e86bfc548f6f1899
+      SecurityGroupIds:
+        - sg-008a2736be08346f8
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 200
+            VolumeType: gp3
+            Iops: 6000
+            Throughput: 400
+    min_workers: 0
+    max_workers: 0
+
+  preprocess_worker:
+    node_config:
+      InstanceType: m5.2xlarge
+      ImageId: ami-08d106bfe6dfd5522
+      IamInstanceProfile:
+        Name: ray-autoscaler-v1
+      SubnetIds:
+        - subnet-0e86bfc548f6f1899
+      SecurityGroupIds:
+        - sg-008a2736be08346f8
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 200
+            VolumeType: gp3
+            Iops: 6000
+            Throughput: 400
+    resources:
+      CPU: 8
+      preprocess: 100
+    min_workers: 0
+    max_workers: 5
+
+  train_worker:
+    node_config:
+      InstanceType: g4dn.xlarge
+      ImageId: ami-0384792473d59c9eb
+      IamInstanceProfile:
+        Name: ray-autoscaler-v1
+      SubnetIds:
+        - subnet-0e86bfc548f6f1899
+      SecurityGroupIds:
+        - sg-008a2736be08346f8
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 200
+            VolumeType: gp3
+            Iops: 6000
+            Throughput: 400
+    resources:
+      CPU: 4
+      GPU: 1
+      train_gpu: 100
+    min_workers: 0
+    max_workers: 5
+
+head_node_type: head
+
+auth:
+  ssh_user: ubuntu
+
+file_mounts:
+  "~/ray": "."
+
+setup_commands:
+  - sudo mkdir -p /mnt/fsx && (mountpoint -q /mnt/fsx || sudo mount -t lustre -o noatime,flock fs-095ffab2283de2a90.fsx.us-west-2.amazonaws.com@tcp:/imrlhb4v /mnt/fsx) && sudo chmod 777 /mnt/fsx
+  - mkdir -p /mnt/fsx/ray_spill
+
+head_start_ray_commands:
+  - ray stop
+  - RAY_enable_autoscaler_v2=0 PYTHONPATH=~/ray RAY_object_spilling_config='{"type":"filesystem","params":{"directory_path":"/mnt/fsx/ray_spill"}}' ray start --head --port=6379 --num-cpus=4 --dashboard-host=0.0.0.0 --metrics-export-port=8080 --autoscaling-config=~/ray_bootstrap_config.yaml
+
+worker_start_ray_commands:
+  - ray stop
+  - PYTHONPATH=~/ray RAY_object_spilling_config='{"type":"filesystem","params":{"directory_path":"/mnt/fsx/ray_spill"}}' ray start --address=$RAY_HEAD_IP:6379 --metrics-export-port=8080
